@@ -1,6 +1,7 @@
 models
 models/*
-result*
+/result
+/result-*
 gpucore*
 llama.log
 .llama-ui-key

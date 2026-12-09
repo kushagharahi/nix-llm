@@ -34,6 +34,39 @@ Additionally it runs
 
 Download models into organized subdirectories within `./models/`. This structure allows `llama-server` to automatically discover models when using `--models-dir ./models --models-preset models.ini`.
 
+### Qwen 4 35B-A3B (`qwen4exp` MoE + NVMe Lazy Engram, `256K` to `1M` Context)
+*35B MoE (~3B active) + 20B lazy-`mmap` Engram shard. See `models.ini` for `256K` / `512K` / `1M` presets and `benchmarking/benchmarks.md` for numbers.*
+```bash
+# Q8_0 (55.9 GiB total: 35.6 GiB backbone + 20.3 GiB lazy NVMe Q8_0 Engram):
+nix run nixpkgs#python313Packages.huggingface-hub -- download \
+  unsloth/Qwen4-35B-A3B-GGUF \
+  --include "Q8_0/*" \
+  --local-dir ./models/qwen4-35b-q8 && \
+  mv ./models/qwen4-35b-q8/Q8_0/*.gguf ./models/qwen4-35b-q8/ && \
+  rmdir ./models/qwen4-35b-q8/Q8_0
+
+# Multimodal vision projector:
+nix run nixpkgs#python313Packages.huggingface-hub -- download \
+  unsloth/Qwen4-35B-A3B-GGUF \
+  mmproj-BF16.gguf \
+  --local-dir ./models/qwen4-35b-q8/multimodal
+```
+
+### Qwen 3.8 27B (Dense + Vision, Dynamic v3.1)
+*Fits nearly 100% in 16 GB VRAM at 32k context with `UD-IQ4_XS`.*
+```bash
+nix run nixpkgs#python313Packages.huggingface-hub -- download \
+  unsloth/Qwen3.8-27B-GGUF \
+  Qwen3.8-27B-UD-IQ4_XS.gguf \
+  --local-dir ./models/qwen3.8-27b
+
+# Multimodal vision projector:
+nix run nixpkgs#python313Packages.huggingface-hub -- download \
+  unsloth/Qwen3.8-27B-GGUF \
+  mmproj-BF16.gguf \
+  --local-dir ./models/qwen3.8-27b/multimodal
+```
+
 ### Gemma 4 26B-4B (MoE)
 *Active parameters: ~4B. High speed, efficient reasoning.*
 ```bash
@@ -115,6 +148,7 @@ To maximize performance on **AMD RDNA2** hardware, these configurations are appl
 | Variable | Purpose | Benefit |
 | :--- | :--- | :--- |
 | `AMD_VULKAN_ICD=RADV`  | Uses RADV Vulkan ICD instead of AMD's proprietary driver. | Better compatibility/performance with `llama.cpp`. |
+| `GGML_VK_VISIBLE_DEVICES=0` | Exposes only discrete RX 6800 XT (`Vulkan0`) and hides the Ryzen 7900X 2-CU Raphael iGPU (`Vulkan1`). | Prevents `llama.cpp` from splitting 50% of GPU layers onto the slow DDR5 iGPU. |
 
 
 ### M1 Mac 8gb
