@@ -82,12 +82,14 @@
       }).overrideAttrs
       (oldAttrs: {
         buildInputs = oldAttrs.buildInputs ++ [pkgsLinux.rocmPackages.rocwmma];
-        env = (oldAttrs.env or {}) // {
-          NIX_CFLAGS_COMPILE = toString [
-            (oldAttrs.env.NIX_CFLAGS_COMPILE or "")
-            "-I${pkgsLinux.rocmPackages.rocwmma}/include"
-          ];
-        };
+        env =
+          (oldAttrs.env or {})
+          // {
+            NIX_CFLAGS_COMPILE = toString [
+              (oldAttrs.env.NIX_CFLAGS_COMPILE or "")
+              "-I${pkgsLinux.rocmPackages.rocwmma}/include"
+            ];
+          };
 
         cmakeFlags =
           oldAttrs.cmakeFlags
@@ -98,7 +100,8 @@
             "-DCMAKE_CXX_FLAGS=-mtune=znver4"
             "-DCMAKE_HIP_FLAGS=-I${pkgsLinux.rocmPackages.rocwmma}/include"
             # --- RDNA2 / gfx1030 specific flags ---
-            # Enable rocWMMA flash attention for AMD GPUs
+            # Note: WMMA/rocWMMA is RDNA3+ (gfx11+/gfx12+); on RDNA2 (gfx1030) llama.cpp
+            # uses its native HIP fattn-tile/fattn-vec Flash Attention + int8 sdot4 MMQ kernels.
             "-DGGML_HIP_ROCWMMA_FATTN=ON"
             # Force Matrix Multiply Quantized kernels (lowers VRAM for quantized models)
             "-DGGML_CUDA_FORCE_MMQ=ON"
@@ -124,57 +127,83 @@
       });
   in {
     packages.${linux} = {
-      default = llama-vulkan {useWebUi = true;};
-      vulkan = llama-vulkan {useWebUi = true;};
-      vulkan-headless = llama-vulkan {useWebUi = false;};
+      default = llama-amd {useWebUi = true;};
       amd = llama-amd {useWebUi = true;};
       amd-headless = llama-amd {useWebUi = false;};
+      vulkan = llama-vulkan {useWebUi = true;};
+      vulkan-headless = llama-vulkan {useWebUi = false;};
     };
 
-    devShells.${linux} = {
+    devShells.${linux} = let
+      mkUiShell = {
+        llamaPkg,
+        extraArgs ? "",
+      }:
+        pkgsLinux.mkShell {
+          buildInputs = [
+            llamaPkg
+            pkgsLinux.uv
+            pkgsLinux.python313
+            pkgsLinux.nodejs
+            pkgsLinux.playwright-driver.browsers
+          ];
+          shellHook = ''
+            export PLAYWRIGHT_BROWSERS_PATH="${pkgsLinux.playwright-driver.browsers}"
+            source ./run-llama-ui.sh ${extraArgs}
+          '';
+        };
+
+      mkAgenticShell = {
+        llamaPkg,
+        extraArgs ? "",
+      }:
+        pkgsLinux.mkShell {
+          buildInputs = [
+            llamaPkg
+            pkgsLinux.nodejs
+            pkgsLinux.curl
+          ];
+          shellHook = ''
+            # Handle the C-Libraries for 'canvas'
+            export LD_LIBRARY_PATH="${
+              pkgsLinux.lib.makeLibraryPath [
+                pkgsLinux.pixman
+                pkgsLinux.cairo
+                pkgsLinux.pango
+              ]
+            }:$LD_LIBRARY_PATH"
+
+            source ./run-agentic.sh ${extraArgs}
+          '';
+        };
+    in {
       default = builtins.throw ''
         Error: Please specify which environment you want to use!
         Available options:
-          - nix develop .#ui
-          - nix develop .#agentic
+          - nix develop .#ui              (ROCm default — fastest for <=512K context)
+          - nix develop .#ui-vulkan       (Vulkan RADV — required for 1M context)
+          - nix develop .#agentic         (ROCm default — fastest for <=512K context)
+          - nix develop .#agentic-vulkan  (Vulkan RADV — required for 1M context)
       '';
 
-      ui = pkgsLinux.mkShell {
-        buildInputs = [
-          # TODO: Make configurable between AMD and Vulkan
-          #(llama-amd { useWebUi = true; })
-          (llama-vulkan {useWebUi = true;})
-          pkgsLinux.uv
-          pkgsLinux.python313
-          pkgsLinux.nodejs
-          pkgsLinux.playwright-driver.browsers
-        ];
-        shellHook = ''
-          export PLAYWRIGHT_BROWSERS_PATH="${pkgsLinux.playwright-driver.browsers}"
-          source ./run-llama-ui.sh
-        '';
+      # Reuse {useWebUi = true;} across UI and agentic (run-agentic.sh passes --no-webui)
+      # so Nix only builds one ROCm and one Vulkan derivation instead of four.
+      ui = mkUiShell {
+        llamaPkg = llama-amd {useWebUi = true;};
+        extraArgs = "--amd";
       };
 
-      agentic = pkgsLinux.mkShell {
-        buildInputs = [
-          # TODO: Make configurable between AMD and Vulkan
-          #(llama-amd { useWebUi = false; })
-          (llama-vulkan {useWebUi = false;})
-          pkgsLinux.nodejs
-          pkgsLinux.curl
-        ];
-        shellHook = ''
-          # Handle the C-Libraries for 'canvas'
-          export LD_LIBRARY_PATH="${
-            pkgsLinux.lib.makeLibraryPath [
-              pkgsLinux.pixman
-              pkgsLinux.cairo
-              pkgsLinux.pango
-            ]
-          }:$LD_LIBRARY_PATH"
+      ui-vulkan = mkUiShell {
+        llamaPkg = llama-vulkan {useWebUi = true;};
+      };
 
-          source ./run-agentic.sh
-        '';
+      agentic = mkAgenticShell {
+        llamaPkg = llama-amd {useWebUi = true;};
+        extraArgs = "--amd";
+      };
+
+      agentic-vulkan = mkAgenticShell {
+        llamaPkg = llama-vulkan {useWebUi = true;};
       };
     };
 

@@ -9,7 +9,8 @@ Optimized for **AMD RX 6800XT / Ryzen 7900X** with 32GB RAM.
 ### Agentic workflows
 To start the LLM server and the Pi agent:
 ```bash
-nix-develop .#agentic
+nix develop .#agentic         # ROCm default (fastest for <=512K context)
+nix develop .#agentic-vulkan  # Vulkan RADV (required for 1M context)
 ```
 This starts a `llama-server` on `http://127.0.0.1:8080` and launches the `pi.dev` TUI pointing to it.
 
@@ -20,7 +21,8 @@ This starts a `llama-server` on `http://127.0.0.1:8080` and launches the `pi.dev
 
 ### llama.cpp chat interface 
 ```bash
-nix-develop .#ui
+nix develop .#ui              # ROCm default (fastest for <=512K context)
+nix develop .#ui-vulkan       # Vulkan RADV (required for 1M context)
 ```
 This starts a `llama.cpp` UI on `http://0.0.0.0:8080` or `http://<local_ipv4>:8080`
 

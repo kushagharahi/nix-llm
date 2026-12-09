@@ -49,7 +49,7 @@ Hardware: **AMD RX 6800 XT (16 GiB VRAM)** + **Ryzen 9 7900X (32 GB DDR5 / ~30 G
 | :--- | :---: | :---: | :---: | :--- |
 | `Vulkan0` (`RADV`, `GGML_VK_VISIBLE_DEVICES=0`) | `on` | `48.36` | `24.81` | Hides Raphael 2-CU iGPU (`Vulkan1`); RDNA2 `int dot: 1`, `bf16: 0` |
 | `ROCm` (`gfx1030`) | `off` | `54.41` | `24.98` | Standard HIP attention |
-| **`ROCm` (`gfx1030`)** | **`on`** | **`133.57`** | **`28.08`** | **`rocWMMA` FA: 2.76× faster prefill, +13% base decode** |
+| **`ROCm` (`gfx1030`)** | **`on`** | **`133.57`** | **`28.08`** | **HIP native `fattn-tile`/`fattn-vec` FA: 2.76× faster prefill, +13% base decode** |
 
 ### 2. Speculative Decoding on CPU-Offloaded MoE (`llama-server`, `Q8_0`, `262K` ctx, `ncmoe=34`, ROCm)
 | `spec-type` | Short-Prompt `pp` (`tok/s`) | Decode `tg` (`tok/s`) | Draft Accept | Peak VRAM | Why |
