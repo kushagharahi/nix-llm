@@ -13,16 +13,18 @@ install_mcp_packages() {
     echo "📦 Setting up MCP Python dependencies..."
 
     # 1. Ensure the venv exists
-    if [ ! -d "$VENV_DIR" ]; then
+    if [ ! -x "$VENV_DIR/bin/python" ]; then
         echo "Creating new virtual environment..."
+        rm -rf "$VENV_DIR"
         uv venv --python "$(which python3)"
     fi
 
     # 2. Check if DuckDuckGo MCP is already installed
-    if ! "$VENV_DIR/bin/python" -c "import duckduckgo_mcp_server" &> /dev/null; then
+    if ! "$VENV_DIR/bin/python" -c "import duckduckgo_mcp_server.server" &> /dev/null; then
         echo "Installing DuckDuckGo MCP server..."
         uv pip install \
             --python "$VENV_DIR/bin/python" \
+            "mcp<2" \
             git+https://github.com/nickclyde/duckduckgo-mcp-server@72140a7136a52d51ec9fdccdd7ff504959d0a5cf
     else
         echo "DuckDuckGo MCP is already installed. Skipping install."
@@ -43,7 +45,9 @@ start_ddg_mcp() {
 
 # Start the Playwright MCP server via npx
 start_playwright_mcp() {
-    local CHROME_PATH="$(nix eval --raw nixpkgs#playwright-driver.browsers.outPath)/chromium-1194/chrome-linux/chrome"
+    local BROWSERS_DIR="${PLAYWRIGHT_BROWSERS_PATH:-$(nix eval --raw nixpkgs#playwright-driver.browsers.outPath)}"
+    local CHROME_PATH
+    CHROME_PATH=$(ls -d "$BROWSERS_DIR"/chromium-*/chrome-linux*/chrome 2>/dev/null | head -n 1)
 
     echo "🚀 Starting Playwright MCP server..."
     # setsid runs each MCP server in a detached session with redirected stdio, keeping your console tidy. Now Ctrl+C only stops the main script, triggering a clean shutdown for everything at once.

@@ -5,7 +5,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     llama-cpp-repo = {
       #url = "/Users/kushag/Documents/Projects/llama.cpp";
-      url = "github:ggml-org/llama.cpp/44dbe8c5218829be1603a08dee8847f4d0bca323";
+      url = "github:ggml-org/llama.cpp/0a59041a37667478c8dd35f5b37ed264455372ef";
       # Force llama.cpp's flake to use OUR nixpkgs version
       # (llama.cpp is pinned to 25.05)
       inputs.nixpkgs.follows = "nixpkgs";
@@ -34,8 +34,22 @@
       "-DCMAKE_BUILD_TYPE=Release"
       # Link Time Optimization (5-15% speedup, slower build)
       "-DGGML_LTO=ON"
-      # Native CPU optimizations
-      "-DGGML_NATIVE=ON"
+    ];
+
+    # Explicit Zen 4 (Ryzen 7900X) SIMD flags because Nixpkgs strips `-march=native`
+    # when GGML_NATIVE=ON via NIX_ENFORCE_NO_NATIVE=1
+    zen4CmakeFlags = [
+      "-DGGML_NATIVE=OFF"
+      "-DGGML_SSE42=ON"
+      "-DGGML_AVX=ON"
+      "-DGGML_AVX2=ON"
+      "-DGGML_F16C=ON"
+      "-DGGML_FMA=ON"
+      "-DGGML_BMI2=ON"
+      "-DGGML_AVX512=ON"
+      "-DGGML_AVX512_VBMI=ON"
+      "-DGGML_AVX512_VNNI=ON"
+      "-DGGML_AVX512_BF16=ON"
     ];
 
     llama-vulkan = {useWebUi ? false}:
@@ -46,7 +60,14 @@
         inherit useWebUi; # This passes the arg through
       }).overrideAttrs
       (oldAttrs: {
-        cmakeFlags = oldAttrs.cmakeFlags ++ commonCmakeFlags;
+        cmakeFlags =
+          oldAttrs.cmakeFlags
+          ++ commonCmakeFlags
+          ++ zen4CmakeFlags
+          ++ [
+            "-DCMAKE_C_FLAGS=-mtune=znver4"
+            "-DCMAKE_CXX_FLAGS=-mtune=znver4"
+          ];
         appendRunpaths = ["${placeholder "out"}/lib"];
       });
 
@@ -61,13 +82,20 @@
       }).overrideAttrs
       (oldAttrs: {
         buildInputs = oldAttrs.buildInputs ++ [pkgsLinux.rocmPackages.rocwmma];
+        env = (oldAttrs.env or {}) // {
+          NIX_CFLAGS_COMPILE = toString [
+            (oldAttrs.env.NIX_CFLAGS_COMPILE or "")
+            "-I${pkgsLinux.rocmPackages.rocwmma}/include"
+          ];
+        };
 
         cmakeFlags =
           oldAttrs.cmakeFlags
           ++ commonCmakeFlags
+          ++ zen4CmakeFlags
           ++ [
-            # Explicitly route the Nix headers to the compilers
-            "-DCMAKE_CXX_FLAGS=-I${pkgsLinux.rocmPackages.rocwmma}/include"
+            "-DCMAKE_C_FLAGS=-mtune=znver4"
+            "-DCMAKE_CXX_FLAGS=-mtune=znver4"
             "-DCMAKE_HIP_FLAGS=-I${pkgsLinux.rocmPackages.rocwmma}/include"
             # --- RDNA2 / gfx1030 specific flags ---
             # Enable rocWMMA flash attention for AMD GPUs
@@ -90,10 +118,19 @@
         useCuda = false;
       }).overrideAttrs
       (oldAttrs: {
-        cmakeFlags = oldAttrs.cmakeFlags ++ commonCmakeFlags ++ ["-DGGML_METAL=ON"];
+        # Native CPU optimizations
+        cmakeFlags = oldAttrs.cmakeFlags ++ commonCmakeFlags ++ ["-DGGML_NATIVE=ON" "-DGGML_METAL=ON"];
         appendRunpaths = ["${placeholder "out"}/lib"];
       });
   in {
+    packages.${linux} = {
+      default = llama-vulkan {useWebUi = true;};
+      vulkan = llama-vulkan {useWebUi = true;};
+      vulkan-headless = llama-vulkan {useWebUi = false;};
+      amd = llama-amd {useWebUi = true;};
+      amd-headless = llama-amd {useWebUi = false;};
+    };
+
     devShells.${linux} = {
       default = builtins.throw ''
         Error: Please specify which environment you want to use!
@@ -113,6 +150,7 @@
           pkgsLinux.playwright-driver.browsers
         ];
         shellHook = ''
+          export PLAYWRIGHT_BROWSERS_PATH="${pkgsLinux.playwright-driver.browsers}"
           source ./run-llama-ui.sh
         '';
       };

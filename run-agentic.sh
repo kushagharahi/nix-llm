@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 
-export PI_VERSION="0.70.6"
-export NPM_CONFIG_PREFIX="$(pwd)/.nix-node/v${PI_VERSION}"
+export PI_VERSION="1.7.0"
+export NPM_CONFIG_PREFIX="$(pwd)/.nix-node/pi-v${PI_VERSION}"
 export PATH="$NPM_CONFIG_PREFIX/bin:$PATH"
 # Install pi if not already present at this versioned prefix.
 if [ ! -f "$NPM_CONFIG_PREFIX/bin/pi" ]; then
-    echo "📦 Installing pi-coding-agent @${PI_VERSION} locally to .nix-node..."
+    echo "📦 Installing @earendil-works/pi-coding-agent @${PI_VERSION} locally to .nix-node..."
     # We use -g but because of the PREFIX above, it stays in this folder
-    npm install -g @mariozechner/pi-coding-agent@${PI_VERSION}
+    npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}"
 fi
 
 # Get the directory where run.sh is located 
@@ -49,9 +49,26 @@ done
 echo "🟢 llama server ready!"
 
 # Tell the agent to use this repo's local config and session storage (everything in agent-config)
+export LLAMA_BASE_URL="http://127.0.0.1:8080"
 export PI_CODING_AGENT_DIR="$SCRIPT_DIR/coding-agent"
 export PI_TELEMETRY=0
-pi install npm:@kushagharahi/pi-llama-extensions@v0.1.0 
-PI_OFFLINE=1 pi
+export PI_SKIP_VERSION_CHECK=1
+
+if [ ! -f "$PI_CODING_AGENT_DIR/auth.json" ] || ! grep -q '"llama.cpp"' "$PI_CODING_AGENT_DIR/auth.json"; then
+    cat > "$PI_CODING_AGENT_DIR/auth.json" <<EOF
+{
+  "llama.cpp": {
+    "type": "api_key",
+    "key": "local",
+    "env": {
+      "LLAMA_BASE_URL": "$LLAMA_BASE_URL"
+    }
+  }
+}
+EOF
+    chmod 600 "$PI_CODING_AGENT_DIR/auth.json"
+fi
+
+pi
 
 cleanup

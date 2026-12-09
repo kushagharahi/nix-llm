@@ -28,6 +28,7 @@ parse_args() {
         export HIP_VISIBLE_DEVICES=0
     elif [[ "$USE_METAL" == false ]]; then
         export AMD_VULKAN_ICD=RADV
+        export GGML_VK_VISIBLE_DEVICES=0
     fi
 
     export LLAMA_ARG_N_PARALLEL=1

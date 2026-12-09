@@ -11,7 +11,7 @@ source "$SCRIPT_DIR/mcp.sh"
 
 parse_args "$@" || exit 1
 
-PORT="8080"
+PORT="8001"
 
 # Graceful shutdown 
 cleanup() {
@@ -60,16 +60,25 @@ fi
 start_all_mcp_servers
 
 # Determine address based on firewall
+EXTRA_SERVER_ARGS=()
 if [[ "$OPEN_FIREWALL" = true ]]; then
     ADDR=$(hostname -I | awk '{print $1}')
+    KEY_FILE="$SCRIPT_DIR/.llama-ui-key"
+    if [[ -z "$LLAMA_API_KEY" && ! -s "$KEY_FILE" ]]; then
+        od -An -N12 -tx1 /dev/urandom | tr -d ' \n' > "$KEY_FILE"
+        chmod 600 "$KEY_FILE"
+    fi
+    API_KEY="${LLAMA_API_KEY:-$(cat "$KEY_FILE")}"
+    EXTRA_SERVER_ARGS+=(--api-key "$API_KEY")
+    echo "🔑 Remote access API Key: $API_KEY (paste once in WebUI Settings -> API Key)"
 else
-    ADDR="0.0.0.0"
+    ADDR="127.0.0.1"
 fi
 
 echo "🚀 Starting llama API Server (Router Mode) on http://$ADDR:$PORT (AMD mode: $USE_AMD, Metal mode: $USE_METAL)"
 
 # Run llama-server in Router Mode using the preset file for all models
-llama-server $LLAMA_COMMON_ARGS --host $ADDR --port $PORT --webui-mcp-proxy --webui-config-file ./uiConfig.json &
+llama-server $LLAMA_COMMON_ARGS --host $ADDR --port $PORT --webui-mcp-proxy --ui-mcp-proxy-allow-private-urls --webui-config-file ./uiConfig.json "${EXTRA_SERVER_ARGS[@]}" &
 
 LLAMA_PID=$!
 
