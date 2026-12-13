@@ -47,6 +47,14 @@ nix run nixpkgs#python313Packages.huggingface-hub -- download \
   mv ./models/qwen4-35b-q8/Q8_0/*.gguf ./models/qwen4-35b-q8/ && \
   rmdir ./models/qwen4-35b-q8/Q8_0
 
+# Lossless BF16 Engram table (38.15 GiB, 40.96 GB), loaded via `ple =` in models.ini.
+# It replaces the bundled Q8_0 table in shard 2 (-00002-of-00002.gguf), which can be skipped
+# by adding --exclude "Q8_0/*-00002-of-00002.gguf" to the Q8_0 download above:
+nix run nixpkgs#python313Packages.huggingface-hub -- download \
+  unsloth/Qwen4-35B-A3B-GGUF \
+  engram/Qwen4-35B-A3B-engram-BF16.gguf_file \
+  --local-dir ./models/qwen4-35b-q8 
+
 # Multimodal vision projector:
 nix run nixpkgs#python313Packages.huggingface-hub -- download \
   unsloth/Qwen4-35B-A3B-GGUF \

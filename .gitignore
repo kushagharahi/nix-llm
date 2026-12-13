@@ -9,6 +9,8 @@ llama.log
 .playwright-runtime/*
 .playwright-mcp/*
 .venv/*
+.slot-cache
+.slot-cache/*
 coding-agent/*
 !coding-agent/settings.json
 !coding-agent/APPEND_SYSTEM.md
