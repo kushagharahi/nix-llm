@@ -19,12 +19,12 @@ This starts a `llama-server` on `http://127.0.0.1:8080` and launches the `pi.dev
 > re-runs the hook (spawning a second llama server). Use `nix-shell --pure -p <pkg>` or
 > `unset shellHook && nix-shell -p <pkg>` to avoid this.
 
-### llama.cpp chat interface 
+### llama.cpp chat interface
 ```bash
 nix develop .#ui              # ROCm default (fastest for <=512K context)
 nix develop .#ui-vulkan       # Vulkan RADV (required for 1M context)
 ```
-This starts a `llama.cpp` UI on `http://0.0.0.0:8080` or `http://<local_ipv4>:8080`
+This starts a `llama.cpp` UI on `http://127.0.0.1:8001` (or `http://<local_ipv4>:8001` if firewall is opened). Prompts for remote access with API key generation.
 
 Additionally it runs 
 - [DuckDuckGo-mcp-server](https://github.com/nickclyde/duckduckgo-mcp-server/)
@@ -143,9 +143,41 @@ nix run nixpkgs#python313Packages.huggingface-hub -- download \
 
 ---
 
+### Standalone server
+Start `llama-server` without any UI or agent:
+```bash
+nix develop .#server          # ROCm
+nix develop .#server-vulkan   # Vulkan
+```
+
+---
+
+## Remote Access
+
+### From the server (Linux)
+Standalone server:
+```bash
+nix develop .#server
+```
+Or the web UI (prompts for remote access automatically):
+```bash
+nix develop .#ui
+```
+
+Both open the firewall, generate an API key (`.llama-server-key`), and bind to your LAN IP.
+
+### From another machine (Mac, etc.)
+No Nix flake build needed — just Node.js + curl:
+```bash
+./connect-agentic-remote.sh http://<server-ip>:8080
+```
+This installs `pi` locally and connects to the remote server. No llama.cpp compilation required.
+
+---
+
 ## Hardware Optimizations (AMD GPU)
 
-To maximize performance on **AMD RDNA2** hardware, these configurations are applied via `llama-common.sh`:
+To maximize performance on **AMD RDNA2** hardware, these configurations are applied via `env-setup.sh`:
 
 ### Environment Variables
 #### ROCM

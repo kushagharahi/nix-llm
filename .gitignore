@@ -5,6 +5,7 @@ models/*
 gpucore*
 llama.log
 .llama-ui-key
+.llama-server-key
 .nix-node/*
 .playwright-runtime/*
 .playwright-mcp/*
