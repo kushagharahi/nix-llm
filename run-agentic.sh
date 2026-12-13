@@ -15,17 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/env-setup.sh"
 source "$SCRIPT_DIR/llama-server.sh"
 
-# Parse args — handle --remote flag
-REMOTE=false
-ARGS=()
-for arg in "$@"; do
-    case "$arg" in
-        --remote) REMOTE=true ;;
-        *)        ARGS+=("$arg") ;;
-    esac
-done
-
-parse_args "${ARGS[@]}" || exit 1
+parse_args "$@" || exit 1
 
 PORT=8080
 
@@ -35,19 +25,13 @@ cleanup() {
     trap - EXIT INT TERM
 
     echo -e "\n\n🛑 Pi closed. Cleaning up..."
-    teardown_remote_access_port "$PORT"
     stop_llama_server
     exit 0
 }
 # Trap exit signals (Ctrl+C, script end, etc.)
 trap cleanup EXIT INT TERM
 
-# Setup remote access if --remote flag was passed
-if [[ "$REMOTE" == true ]]; then
-    setup_remote_access "$PORT" "$SCRIPT_DIR"
-fi
-
-start_llama_server "$PORT" "${REMOTE_ADDR:-127.0.0.1}" --no-webui "${REMOTE_EXTRA_ARGS[@]}" || exit 1
+start_llama_server "$PORT" "127.0.0.1" --no-webui || exit 1
 
 # Tell the agent to use this repo's local config and session storage
 export PI_CODING_AGENT_DIR="$SCRIPT_DIR/coding-agent"

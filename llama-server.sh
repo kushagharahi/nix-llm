@@ -35,27 +35,27 @@ REMOTE_ADDR="127.0.0.1"
 # Usage: check_llama_server [PORT]
 check_llama_server() {
     local port="${1:-8080}"
-    curl -s "http://127.0.0.1:${port}/health" 2>/dev/null | grep -q '"ok"'
+    curl -s "http://${REMOTE_ADDR}:${port}/health" 2>/dev/null | grep -q '"ok"'
 }
 
 # Start llama-server and wait for it to be healthy.
 # Usage: start_llama_server PORT [HOST] [EXTRA_ARGS...]
 start_llama_server() {
     local port="$1"
-    local host="${2:-127.0.0.1}"
+    REMOTE_ADDR="${2:-127.0.0.1}"
     shift 2 2>/dev/null || shift $#
     local extra_args=("$@")
 
-    echo "🚀 Starting llama API Server on http://${host}:${port}"
+    echo "🚀 Starting llama API Server on http://${REMOTE_ADDR}:${port}"
 
-    llama-server $LLAMA_COMMON_ARGS --host "$host" --port "$port" "${extra_args[@]}" &> llama.log &
+    llama-server $LLAMA_COMMON_ARGS --host "$REMOTE_ADDR" --port "$port" "${extra_args[@]}" &> llama.log &
     LLAMA_PID=$!
 
     echo "⏳ Waiting for llama server (see llama.log)"
 
     local retries=0
     local max_retries=120
-    while ! curl -s "http://127.0.0.1:${port}/health" 2>/dev/null | grep -q '"ok"'; do
+    while ! curl -s "http://${REMOTE_ADDR}:${port}/health" 2>/dev/null | grep -q '"ok"'; do
         if ! kill -0 "$LLAMA_PID" 2>/dev/null; then
             echo ""
             echo "❌ llama-server exited unexpectedly. Last 30 lines of llama.log:"
@@ -74,7 +74,7 @@ start_llama_server() {
         sleep 3
     done
 
-    LLAMA_BASE_URL="http://127.0.0.1:${port}"
+    LLAMA_BASE_URL="http://${REMOTE_ADDR}:${port}"
     echo "🟢 llama server ready at ${LLAMA_BASE_URL}"
     return 0
 }

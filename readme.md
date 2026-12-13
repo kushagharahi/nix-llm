@@ -14,11 +14,6 @@ nix develop .#agentic-vulkan  # Vulkan RADV (required for 1M context)
 ```
 This starts a `llama-server` on `http://127.0.0.1:8080` and launches the `pi.dev` TUI pointing to it.
 
-Pass additional flags to the agentic script:
-```bash
-nix develop .#agentic -- --remote      # Also opens firewall + API key for LAN access
-```
-
 > **Note:** The agentic shell uses a `shellHook` that exports the `shellHook` env var. If you run
 > `nix-shell -p <pkg>` from within the agentic shell, the child inherits this variable and
 > re-runs the hook (spawning a second llama server). Use `nix-shell --pure -p <pkg>` or
@@ -148,22 +143,33 @@ nix run nixpkgs#python313Packages.huggingface-hub -- download \
 
 ---
 
+### Standalone server
+Start `llama-server` without any UI or agent:
+```bash
+nix develop .#server          # ROCm
+nix develop .#server-vulkan   # Vulkan
+```
+
+---
+
 ## Remote Access
 
-Both the UI and agentic scripts support exposing `llama-server` on your local network.
-
 ### From the server (Linux)
-Pass `--remote` to open the firewall and generate an API key:
+Standalone server:
 ```bash
-nix develop .#agentic -- --remote
-# or
-nix develop .#ui   # always prompts for firewall access
+nix develop .#server
 ```
+Or the web UI (prompts for remote access automatically):
+```bash
+nix develop .#ui
+```
+
+Both open the firewall, generate an API key (`.llama-server-key`), and bind to your LAN IP.
 
 ### From another machine (Mac, etc.)
 No Nix flake build needed — just Node.js + curl:
 ```bash
-./run-agentic-remote.sh http://<server-ip>:8001
+./connect-agentic-remote.sh http://<server-ip>:8080
 ```
 This installs `pi` locally and connects to the remote server. No llama.cpp compilation required.
 

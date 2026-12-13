@@ -173,7 +173,21 @@
               ]
             }:$LD_LIBRARY_PATH"
 
-            source ./run-agentic.sh ${extraArgs} "$@"
+            source ./run-agentic.sh ${extraArgs}
+          '';
+        };
+
+      mkServerShell = {
+        llamaPkg,
+        extraArgs ? "",
+      }:
+        pkgsLinux.mkShell {
+          buildInputs = [
+            llamaPkg
+            pkgsLinux.curl
+          ];
+          shellHook = ''
+            source ./run-llama-server.sh --remote ${extraArgs}
           '';
         };
     in {
@@ -184,6 +198,8 @@
           - nix develop .#ui-vulkan       (Vulkan RADV — required for 1M context)
           - nix develop .#agentic         (ROCm default — fastest for <=512K context)
           - nix develop .#agentic-vulkan  (Vulkan RADV — required for 1M context)
+          - nix develop .#server          (standalone llama-server, ROCm)
+          - nix develop .#server-vulkan   (standalone llama-server, Vulkan)
       '';
 
       # Reuse {useWebUi = true;} across UI and agentic (run-agentic.sh passes --no-webui)
@@ -203,6 +219,15 @@
       };
 
       agentic-vulkan = mkAgenticShell {
+        llamaPkg = llama-vulkan {useWebUi = true;};
+      };
+
+      server = mkServerShell {
+        llamaPkg = llama-amd {useWebUi = true;};
+        extraArgs = "--amd";
+      };
+
+      server-vulkan = mkServerShell {
         llamaPkg = llama-vulkan {useWebUi = true;};
       };
     };

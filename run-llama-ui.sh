@@ -34,7 +34,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 
-# Setup remote access (firewall + API key)
+# Setup remote access (firewall + API key) — the web UI is the thing you
+# typically browse to from other machines, so always prompt here.
 setup_remote_access "$PORT" "$SCRIPT_DIR"
 
 # Start all MCP servers (installs deps, starts DDG + Playwright)
