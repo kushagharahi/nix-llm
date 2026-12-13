@@ -14,17 +14,22 @@ nix develop .#agentic-vulkan  # Vulkan RADV (required for 1M context)
 ```
 This starts a `llama-server` on `http://127.0.0.1:8080` and launches the `pi.dev` TUI pointing to it.
 
+Pass additional flags to the agentic script:
+```bash
+nix develop .#agentic -- --remote      # Also opens firewall + API key for LAN access
+```
+
 > **Note:** The agentic shell uses a `shellHook` that exports the `shellHook` env var. If you run
 > `nix-shell -p <pkg>` from within the agentic shell, the child inherits this variable and
 > re-runs the hook (spawning a second llama server). Use `nix-shell --pure -p <pkg>` or
 > `unset shellHook && nix-shell -p <pkg>` to avoid this.
 
-### llama.cpp chat interface 
+### llama.cpp chat interface
 ```bash
 nix develop .#ui              # ROCm default (fastest for <=512K context)
 nix develop .#ui-vulkan       # Vulkan RADV (required for 1M context)
 ```
-This starts a `llama.cpp` UI on `http://0.0.0.0:8080` or `http://<local_ipv4>:8080`
+This starts a `llama.cpp` UI on `http://127.0.0.1:8001` (or `http://<local_ipv4>:8001` if firewall is opened). Prompts for remote access with API key generation.
 
 Additionally it runs 
 - [DuckDuckGo-mcp-server](https://github.com/nickclyde/duckduckgo-mcp-server/)
@@ -143,9 +148,30 @@ nix run nixpkgs#python313Packages.huggingface-hub -- download \
 
 ---
 
+## Remote Access
+
+Both the UI and agentic scripts support exposing `llama-server` on your local network.
+
+### From the server (Linux)
+Pass `--remote` to open the firewall and generate an API key:
+```bash
+nix develop .#agentic -- --remote
+# or
+nix develop .#ui   # always prompts for firewall access
+```
+
+### From another machine (Mac, etc.)
+No Nix flake build needed — just Node.js + curl:
+```bash
+./run-agentic-remote.sh http://<server-ip>:8001
+```
+This installs `pi` locally and connects to the remote server. No llama.cpp compilation required.
+
+---
+
 ## Hardware Optimizations (AMD GPU)
 
-To maximize performance on **AMD RDNA2** hardware, these configurations are applied via `llama-common.sh`:
+To maximize performance on **AMD RDNA2** hardware, these configurations are applied via `env-setup.sh`:
 
 ### Environment Variables
 #### ROCM

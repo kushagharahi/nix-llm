@@ -173,7 +173,7 @@
               ]
             }:$LD_LIBRARY_PATH"
 
-            source ./run-agentic.sh ${extraArgs}
+            source ./run-agentic.sh ${extraArgs} "$@"
           '';
         };
     in {
