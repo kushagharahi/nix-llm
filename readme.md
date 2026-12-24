@@ -108,7 +108,7 @@ nix run nixpkgs#python313Packages.huggingface-hub -- download \
 nix run nixpkgs#python313Packages.huggingface-hub -- download \
   unsloth/Qwen3.6-35B-A3B-GGUF \
   mmproj-BF16.gguf \
-  --local-dir ./models/qwen3.6-35b
+  --local-dir ./models/qwen3.6-35b/multimodal
 ```
 
 ### Qwen 3.5 35B-A3B (MoE)
@@ -118,7 +118,7 @@ nix run nixpkgs#python313Packages.huggingface-hub -- download \
 nix run nixpkgs#python313Packages.huggingface-hub -- download \
   unsloth/Qwen3.5-35B-A3B-GGUF \
   Qwen3.5-35B-A3B-Q5_K_M.gguf \
-  --local-dir ./models/qwen3.5-35b
+  --local-dir ./models/qwen-35b
 ```
 
 ### Qwen 3.6 27B (Dense)

@@ -5,7 +5,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     llama-cpp-repo = {
       #url = "/Users/kushag/Documents/Projects/llama.cpp";
-      url = "github:ggml-org/llama.cpp/0a59041a37667478c8dd35f5b37ed264455372ef";
+      url = "github:ggml-org/llama.cpp/d5805a310531ead22814f7be4c148252bb0bcb4b";
       # Force llama.cpp's flake to use OUR nixpkgs version
       # (llama.cpp is pinned to 25.05)
       inputs.nixpkgs.follows = "nixpkgs";
@@ -34,6 +34,9 @@
       "-DCMAKE_BUILD_TYPE=Release"
       # Link Time Optimization (5-15% speedup, slower build)
       "-DGGML_LTO=ON"
+      # Use ggml's native threadpool instead of OpenMP so --poll / --poll-batch
+      # and low-latency spin barriers work on CPU-offloaded MoE layers
+      "-DGGML_OPENMP=OFF"
     ];
 
     # Explicit Zen 4 (Ryzen 7900X) SIMD flags because Nixpkgs strips `-march=native`
@@ -65,8 +68,8 @@
           ++ commonCmakeFlags
           ++ zen4CmakeFlags
           ++ [
-            "-DCMAKE_C_FLAGS=-mtune=znver4"
-            "-DCMAKE_CXX_FLAGS=-mtune=znver4"
+            "-DCMAKE_C_FLAGS=-march=znver4"
+            "-DCMAKE_CXX_FLAGS=-march=znver4"
           ];
         appendRunpaths = ["${placeholder "out"}/lib"];
       });
@@ -81,33 +84,21 @@
         rocmGpuTargets = "gfx1030";
       }).overrideAttrs
       (oldAttrs: {
-        buildInputs = oldAttrs.buildInputs ++ [pkgsLinux.rocmPackages.rocwmma];
-        env =
-          (oldAttrs.env or {})
-          // {
-            NIX_CFLAGS_COMPILE = toString [
-              (oldAttrs.env.NIX_CFLAGS_COMPILE or "")
-              "-I${pkgsLinux.rocmPackages.rocwmma}/include"
-            ];
-          };
-
         cmakeFlags =
           oldAttrs.cmakeFlags
           ++ commonCmakeFlags
           ++ zen4CmakeFlags
           ++ [
-            "-DCMAKE_C_FLAGS=-mtune=znver4"
-            "-DCMAKE_CXX_FLAGS=-mtune=znver4"
-            "-DCMAKE_HIP_FLAGS=-I${pkgsLinux.rocmPackages.rocwmma}/include"
+            "-DCMAKE_C_FLAGS=-march=znver4"
+            "-DCMAKE_CXX_FLAGS=-march=znver4"
             # --- RDNA2 / gfx1030 specific flags ---
-            # Note: WMMA/rocWMMA is RDNA3+ (gfx11+/gfx12+); on RDNA2 (gfx1030) llama.cpp
-            # uses its native HIP fattn-tile/fattn-vec Flash Attention + int8 sdot4 MMQ kernels.
-            "-DGGML_HIP_ROCWMMA_FATTN=ON"
+            # Note: on RDNA2 (gfx1030) llama.cpp uses its native HIP
+            # fattn-tile/fattn-vec Flash Attention + int8 sdot4 MMQ kernels.
             # Force Matrix Multiply Quantized kernels (lowers VRAM for quantized models)
             "-DGGML_CUDA_FORCE_MMQ=ON"
-            # Optional: Disable Virtual Memory Management (stabilizes RDNA2 cards in Linux)
+            # Disable Virtual Memory Management (stabilizes RDNA2 cards in Linux)
             "-DGGML_HIP_NO_VMM=ON"
-            # Optional: Enable all KV Cache quantization permutations (warning: increases compile time)
+            # Enable all KV Cache quantization permutations (required for q8_0/q4_0 FA)
             "-DGGML_CUDA_FA_ALL_QUANTS=ON"
           ];
         appendRunpaths = ["${placeholder "out"}/lib"];
