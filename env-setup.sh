@@ -31,12 +31,11 @@ parse_args() {
         export GGML_VK_VISIBLE_DEVICES=0
     fi
 
-    export LLAMA_ARG_N_PARALLEL=1
-    export LLAMA_COMMON_ARGS="--models-dir ./models --models-preset models.ini --models-max 1"
+    LLAMA_COMMON_ARGS=(--models-dir ./models --models-preset models.ini --models-max 1)
 
-    # KV-slot persistence: llama-server refuses to boot if --slot-save-path (from
-    # models.ini) does not already exist on disk, so create it before startup.
-    mkdir -p "./.slot-cache"
+    # KV-slot persistence & sparse-attention KV offload: ensure both directories
+    # exist on disk before llama-server starts (it refuses to boot otherwise).
+    mkdir -p "./.slot-cache" "./.kv-cache"
 
     # Opt in to the pi-llama-extensions KV-slot persistence extension
     # (auto restore/save of the quantized KV + DeltaNet slot across server restarts).

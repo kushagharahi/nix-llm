@@ -5,12 +5,15 @@ models/*
 gpucore*
 llama.log
 .llama-ui-key
+.llama-server-key
 .nix-node/*
 .playwright-runtime/*
 .playwright-mcp/*
 .venv/*
 .slot-cache
 .slot-cache/*
+.kv-cache
+.kv-cache/*
 coding-agent/*
 !coding-agent/settings.json
 !coding-agent/APPEND_SYSTEM.md

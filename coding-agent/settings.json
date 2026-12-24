@@ -6,5 +6,6 @@
   "packages": [
     "npm:@kushagharahi/pi-llama-extensions"
   ],
-  "lastChangelogVersion": "1.7.0"
+  "lastChangelogVersion": "1.7.0",
+  "httpIdleTimeoutMs": 3600000
 }
