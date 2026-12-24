@@ -2,23 +2,28 @@
 # Connect pi to a remote llama-server (for Mac or any machine without a local GPU build).
 #
 # Usage:
-#   LLAMA_BASE_URL=http://192.168.1.100:8001 ./run-agentic-remote.sh
-#   ./run-agentic-remote.sh http://192.168.1.100:8001
+#   LLAMA_BASE_URL=http://192.168.1.100:8001 ./connect-agentic-remote.sh
+#   ./connect-agentic-remote.sh http://192.168.1.100:8001 [api-key]
 #
-# Or just set LLAMA_BASE_URL in your environment and run this script.
+# Or just set LLAMA_BASE_URL (and optionally LLAMA_API_KEY) in your environment.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Accept URL as first argument or from environment
+# Accept URL (and optional API key) from arguments or environment
 if [[ $# -ge 1 ]]; then
-    export LLAMA_BASE_URL="$1"
+    export LLAMA_BASE_URL="${1%/}"
+    if [[ $# -ge 2 ]]; then
+        export LLAMA_API_KEY="$2"
+    fi
 elif [[ -z "${LLAMA_BASE_URL:-}" ]]; then
     echo "❌ No server URL provided."
-    echo "Usage: $0 <http://host:port>"
-    echo "   or: LLAMA_BASE_URL=http://host:port $0"
+    echo "Usage: $0 <http://host:port> [api-key]"
+    echo "   or: LLAMA_BASE_URL=http://host:port [LLAMA_API_KEY=...] $0"
     exit 1
+else
+    export LLAMA_BASE_URL="${LLAMA_BASE_URL%/}"
 fi
 
 echo "🔗 Connecting to llama-server at $LLAMA_BASE_URL"
@@ -33,7 +38,7 @@ fi
 echo "🟢 Server is healthy!"
 
 export PI_VERSION="1.7.0"
-export NPM_CONFIG_PREFIX="$(pwd)/.nix-node/pi-v${PI_VERSION}"
+export NPM_CONFIG_PREFIX="$SCRIPT_DIR/.nix-node/pi-v${PI_VERSION}"
 export PATH="$NPM_CONFIG_PREFIX/bin:$PATH"
 
 # Install pi if not already present
@@ -46,21 +51,20 @@ export PI_CODING_AGENT_DIR="$SCRIPT_DIR/coding-agent"
 export PI_TELEMETRY=0
 export PI_SKIP_VERSION_CHECK=1
 
-# Write auth.json pointing at the remote server
-if [ ! -f "$PI_CODING_AGENT_DIR/auth.json" ] || ! grep -q '"llama.cpp"' "$PI_CODING_AGENT_DIR/auth.json"; then
-    cat > "$PI_CODING_AGENT_DIR/auth.json" <<EOF
+# Write/update auth.json pointing at the remote server
+API_KEY="${LLAMA_API_KEY:-local}"
+cat > "$PI_CODING_AGENT_DIR/auth.json" <<EOF
 {
   "llama.cpp": {
     "type": "api_key",
-    "key": "local",
+    "key": "$API_KEY",
     "env": {
       "LLAMA_BASE_URL": "$LLAMA_BASE_URL"
     }
   }
 }
 EOF
-    chmod 600 "$PI_CODING_AGENT_DIR/auth.json"
-fi
+chmod 600 "$PI_CODING_AGENT_DIR/auth.json"
 
 echo "🚀 Starting pi agent..."
 pi

@@ -45,13 +45,21 @@ start_ddg_mcp() {
 
 # Start the Playwright MCP server via npx
 start_playwright_mcp() {
-    local BROWSERS_DIR="${PLAYWRIGHT_BROWSERS_PATH:-$(nix eval --raw nixpkgs#playwright-driver.browsers.outPath)}"
-    local CHROME_PATH
-    CHROME_PATH=$(ls -d "$BROWSERS_DIR"/chromium-*/chrome-linux*/chrome 2>/dev/null | head -n 1)
+    local BROWSERS_DIR="${PLAYWRIGHT_BROWSERS_PATH:-$(nix eval --raw nixpkgs#playwright-driver.browsers.outPath 2>/dev/null || true)}"
+    local CHROME_PATH=""
+    local extra_args=()
+    if [ -n "$BROWSERS_DIR" ]; then
+        CHROME_PATH=$(ls -d "$BROWSERS_DIR"/chromium-*/chrome-linux*/chrome 2>/dev/null | head -n 1 || true)
+    fi
+    if [ -n "$CHROME_PATH" ]; then
+        extra_args+=(--executable-path "$CHROME_PATH")
+    else
+        echo "⚠️  Playwright Chromium binary not found in '${BROWSERS_DIR:-<unset>}'; launching with default browser resolution."
+    fi
 
     echo "🚀 Starting Playwright MCP server..."
     # setsid runs each MCP server in a detached session with redirected stdio, keeping your console tidy. Now Ctrl+C only stops the main script, triggering a clean shutdown for everything at once.
-    setsid npx @playwright/mcp@v0.0.70 --port 8931 --executable-path "$CHROME_PATH" </dev/null &>/dev/null &
+    setsid npx @playwright/mcp@v0.0.70 --port 8931 "${extra_args[@]}" </dev/null &>/dev/null &
     PLAYWRIGHT_MCP_PID=$!
 
     echo "  Playwright MCP started (PID: $PLAYWRIGHT_MCP_PID)"
@@ -69,7 +77,8 @@ start_all_mcp_servers() {
 }
 
 # Stop all running MCP servers (safe: no-ops if PIDs are unset)
+# Negative PID kills the entire setsid process group (including npx child processes).
 stop_all_mcp_servers() {
-    [ -n "$DDG_MCP_PID" ] && kill "$DDG_MCP_PID" 2>/dev/null && echo "🛑 Stopped DuckDuckGo MCP (PID: $DDG_MCP_PID)"
-    [ -n "$PLAYWRIGHT_MCP_PID" ] && kill "$PLAYWRIGHT_MCP_PID" 2>/dev/null && echo "🛑 Stopped Playwright MCP (PID: $PLAYWRIGHT_MCP_PID)"
+    [ -n "$DDG_MCP_PID" ] && kill -- -"$DDG_MCP_PID" 2>/dev/null && echo "🛑 Stopped DuckDuckGo MCP (PGID: $DDG_MCP_PID)"
+    [ -n "$PLAYWRIGHT_MCP_PID" ] && kill -- -"$PLAYWRIGHT_MCP_PID" 2>/dev/null && echo "🛑 Stopped Playwright MCP (PGID: $PLAYWRIGHT_MCP_PID)"
 }

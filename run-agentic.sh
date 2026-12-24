@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 
+# Get the directory where this script is located
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 export PI_VERSION="1.7.0"
-export NPM_CONFIG_PREFIX="$(pwd)/.nix-node/pi-v${PI_VERSION}"
+export NPM_CONFIG_PREFIX="$SCRIPT_DIR/.nix-node/pi-v${PI_VERSION}"
 export PATH="$NPM_CONFIG_PREFIX/bin:$PATH"
 # Install pi if not already present at this versioned prefix.
 if [ ! -f "$NPM_CONFIG_PREFIX/bin/pi" ]; then
@@ -10,8 +13,6 @@ if [ ! -f "$NPM_CONFIG_PREFIX/bin/pi" ]; then
     npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@${PI_VERSION}"
 fi
 
-# Get the directory where this script is located
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/env-setup.sh"
 source "$SCRIPT_DIR/llama-server.sh"
 
@@ -31,14 +32,14 @@ cleanup() {
 # Trap exit signals (Ctrl+C, script end, etc.)
 trap cleanup EXIT INT TERM
 
-start_llama_server "$PORT" "127.0.0.1" --no-webui || exit 1
+start_llama_server "$PORT" "127.0.0.1" --no-ui || exit 1
 
 # Tell the agent to use this repo's local config and session storage
 export PI_CODING_AGENT_DIR="$SCRIPT_DIR/coding-agent"
 export PI_TELEMETRY=0
 export PI_SKIP_VERSION_CHECK=1
 
-if [ ! -f "$PI_CODING_AGENT_DIR/auth.json" ] || ! grep -q '"llama.cpp"' "$PI_CODING_AGENT_DIR/auth.json"; then
+if [ ! -f "$PI_CODING_AGENT_DIR/auth.json" ] || ! grep -q "\"LLAMA_BASE_URL\": \"$LLAMA_BASE_URL\"" "$PI_CODING_AGENT_DIR/auth.json"; then
     cat > "$PI_CODING_AGENT_DIR/auth.json" <<EOF
 {
   "llama.cpp": {

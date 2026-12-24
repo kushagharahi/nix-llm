@@ -42,7 +42,7 @@ setup_remote_access "$PORT" "$SCRIPT_DIR"
 start_all_mcp_servers
 
 start_llama_server "$PORT" "$REMOTE_ADDR" \
-    --webui-mcp-proxy --ui-mcp-proxy-allow-private-urls \
-    --webui-config-file ./uiConfig.json "${REMOTE_EXTRA_ARGS[@]}" || exit 1
+    --ui-mcp-proxy --ui-mcp-proxy-allow-private-urls \
+    --ui-config-file ./uiConfig.json "${REMOTE_EXTRA_ARGS[@]}" || exit 1
 
 wait $LLAMA_PID

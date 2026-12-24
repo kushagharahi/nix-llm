@@ -14,11 +14,11 @@ source "$SCRIPT_DIR/llama-server.sh"
 REMOTE=false
 PORT=8080
 ARGS=()
-for arg in "$@"; do
-    case "$arg" in
-        --remote) REMOTE=true ;;
-        --port)   shift; PORT="$1" ;;
-        *)        ARGS+=("$arg") ;;
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --remote) REMOTE=true; shift ;;
+        --port)   PORT="${2:?--port requires a value}"; shift 2 ;;
+        *)        ARGS+=("$1"); shift ;;
     esac
 done
 
@@ -40,7 +40,7 @@ if [[ "$REMOTE" == true ]]; then
     setup_remote_access "$PORT" "$SCRIPT_DIR"
 fi
 
-start_llama_server "$PORT" "${REMOTE_ADDR:-127.0.0.1}" --no-webui "${REMOTE_EXTRA_ARGS[@]}" || exit 1
+start_llama_server "$PORT" "${REMOTE_ADDR:-127.0.0.1}" --no-ui "${REMOTE_EXTRA_ARGS[@]}" || exit 1
 
 echo "📡 Server running. Press Ctrl+C to stop."
 wait $LLAMA_PID

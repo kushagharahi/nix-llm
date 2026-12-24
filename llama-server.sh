@@ -48,7 +48,13 @@ start_llama_server() {
 
     echo "🚀 Starting llama API Server on http://${REMOTE_ADDR}:${port}"
 
-    llama-server $LLAMA_COMMON_ARGS --host "$REMOTE_ADDR" --port "$port" "${extra_args[@]}" &> llama.log &
+    if command -v systemd-run >/dev/null 2>&1; then
+        # Protect llama-server's mapped MoE weights in RAM so desktop apps are reclaimed first
+        systemd-run --user --scope -p MemoryLow=26G -- \
+            llama-server "${LLAMA_COMMON_ARGS[@]}" --host "$REMOTE_ADDR" --port "$port" "${extra_args[@]}" &> llama.log &
+    else
+        llama-server "${LLAMA_COMMON_ARGS[@]}" --host "$REMOTE_ADDR" --port "$port" "${extra_args[@]}" &> llama.log &
+    fi
     LLAMA_PID=$!
 
     echo "⏳ Waiting for llama server (see llama.log)"
@@ -134,6 +140,7 @@ teardown_remote_access_port() {
 stop_llama_server() {
     if [ -n "$LLAMA_PID" ]; then
         kill "$LLAMA_PID" 2>/dev/null
+        wait "$LLAMA_PID" 2>/dev/null || true
         LLAMA_PID=""
     fi
 }
